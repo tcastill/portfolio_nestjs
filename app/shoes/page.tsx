@@ -24,7 +24,7 @@ const names: Record<string, string> = Object.fromEntries(
   (shoes as { slug: string; name: string }[]).map((s) => [s.slug, s.name])
 )
 
-// shoewall-v2.jpg is 3135x1255
+// shoewall-v3.jpg is 3135x1255
 const IMAGE_RATIO = 3135 / 1255
 
 // where the soles of each row of shoes meet their shelf, as % of the wall's height
@@ -37,14 +37,25 @@ const BLACK =
 // the middle of each shoe along its shelf, as % of the wall's width: a spotlight hangs above each one.
 // Every row follows the same grid except the bottom one, which holds pairs.
 const GRID = [4.6, 12.3, 19.6, 26.7, 34.2, 42.1, 49.9, 58.0, 65.9, 73.6, 81.5, 89.4, 96.3]
-const BOTTOM_ROW = [6.2, 16.2, 26.5, 36.8, 48.0, 57.8, 67.0, 74.6, 82.0, 89.4, 96.3]
+const BOTTOM_ROW = [5.7, 13.6, 23.6, 32.4, 42.1, 50.9, 59.2, 66.9, 74.6, 82.2, 89.4, 96.2]
 
 // whether a clickable shoe stands under the spotlight at x on the shelf at y
 const CLICKABLE = [...map, ...pending]
 const isLit = (x: number, y: number) =>
   CLICKABLE.some((s) => Math.abs(s.x + s.w / 2 - x) < 4 && s.y < y && s.y + s.h > y - 6)
 
-function Shelves({ dimUnlinked }: { dimUnlinked: boolean }) {
+// what the wall shows in colour: the shoes you have (everything else greyed out), the whole wall,
+// or only the shoes you haven't received yet (the ones you have greyed out)
+type Mode = "received" | "all" | "not-received"
+
+const MODES: { mode: Mode; label: string }[] = [
+  { mode: "all", label: "All" },
+  { mode: "received", label: "Received" },
+  // the shoes still to come, with the rest greyed out
+  { mode: "not-received", label: "Pending" },
+]
+
+function Shelves({ mode }: { mode: Mode }) {
   return (
     <div className="pointer-events-none absolute inset-0" aria-hidden>
       {SHELVES.map((y, i) => {
@@ -58,7 +69,10 @@ function Shelves({ dimUnlinked }: { dimUnlinked: boolean }) {
               <div
                 key={x}
                 className="transition-opacity duration-500"
-                style={{ opacity: dimUnlinked && !isLit(x, y) ? 0.25 : 1 }}
+                style={{
+                  opacity:
+                    (mode === "received" && !isLit(x, y)) || (mode === "not-received" && isLit(x, y)) ? 0.15 : 1,
+                }}
               >
                 {/* a soft cone of warm light down the back wall and over the shoe */}
                 <div
@@ -134,8 +148,8 @@ const HOTSPOTS = [
 ]
 
 export default function ShoeMapPage() {
-  // unlinked shoes start greyed out; the switch shows the whole wall in colour
-  const [greyOut, setGreyOut] = useState(true)
+  // shoes you haven't received start greyed out; the picker at the top right changes what's in colour
+  const [mode, setMode] = useState<Mode>("received")
   // on touch screens the first tap on a shoe shows its name, the second opens it
   const [active, setActive] = useState<string | null>(null)
   // phones scroll the wall sideways: a hint shows while there's more wall off to the side, until the first swipe
@@ -162,7 +176,7 @@ export default function ShoeMapPage() {
 
   return (
     <main className="flex h-dvh w-screen flex-col overflow-hidden bg-black" onClick={() => setActive(null)}>
-      {/* top bar: just the grey-out switch (no way back to the home page while the link is shared) */}
+      {/* top bar: just the colour picker (no way back to the home page while the link is shared) */}
       <div className="flex h-20 shrink-0 items-center justify-end gap-4 px-6 md:px-10 phone:h-14 phone:px-4">
         {/* on phones: a hint that the wall goes on to the right, gone after the first swipe */}
         <span
@@ -173,26 +187,26 @@ export default function ShoeMapPage() {
         >
           Swipe →
         </span>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={greyOut}
-          onClick={() => setGreyOut((g) => !g)}
-          className="group flex items-center gap-3 rounded-full px-1 py-2 text-sm font-semibold uppercase tracking-wider text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        <div
+          role="radiogroup"
+          aria-label="Shoes shown in colour"
+          className="flex shrink-0 rounded-full border border-white p-0.5"
         >
-          Not received
-          <span
-            className={`relative h-6 w-11 rounded-full border border-white transition-colors duration-300 ${
-              greyOut ? "bg-white" : "bg-black"
-            }`}
-          >
-            <span
-              className={`absolute top-1/2 h-4 w-4 -translate-y-1/2 rounded-full transition-all duration-300 ${
-                greyOut ? "left-[calc(100%-1.25rem)] bg-black" : "left-1 bg-white"
+          {MODES.map((m) => (
+            <button
+              key={m.mode}
+              type="button"
+              role="radio"
+              aria-checked={mode === m.mode}
+              onClick={() => setMode(m.mode)}
+              className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold uppercase tracking-wider transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white phone:px-2 phone:text-[10px] phone:tracking-wide ${
+                mode === m.mode ? "bg-white text-black" : "text-white hover:bg-white/15"
               }`}
-            />
-          </span>
-        </button>
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Image area with breathing room on every side. On phones the wall fills the height instead,
@@ -217,7 +231,7 @@ export default function ShoeMapPage() {
           >
             {/* 🗺️ Shoe Map Background */}
             <Image
-              src="/landing/shoewall-v2.jpg"
+              src="/landing/shoewall-v3.jpg"
               alt="Shoe Map"
               fill
               priority
@@ -225,11 +239,11 @@ export default function ShoeMapPage() {
               className="object-contain"
             />
 
-            {/* grey out the whole wall except the clickable shoes. shoewall-v2-shoes-c.png is a white-on-black
-                cut-out of the shoes, so inside each hotspot only the shoe itself keeps its colour */}
+            {/* grey layers over the photo. shoewall-v3-shoes-c.png is a white-on-black cut-out of the shoes, so
+                inside each hotspot only the shoe itself is picked out. "Received" greys everything except
+                the clickable shoes; "Pending" greys just the clickable shoes */}
             <svg
-              className="wall-fade pointer-events-none absolute inset-0 h-full w-full transition-opacity duration-500"
-              style={{ opacity: greyOut ? 1 : 0 }}
+              className="wall-fade pointer-events-none absolute inset-0 h-full w-full"
               viewBox="0 0 100 100"
               preserveAspectRatio="none"
               aria-hidden
@@ -237,11 +251,11 @@ export default function ShoeMapPage() {
               <filter id="grey-shoes" colorInterpolationFilters="sRGB">
                 <feColorMatrix
                   type="matrix"
-                  values="0.16 0.54 0.05 0 0  0.16 0.54 0.05 0 0  0.16 0.54 0.05 0 0  0 0 0 1 0"
+                  values="0.09 0.3 0.03 0 0  0.09 0.3 0.03 0 0  0.09 0.3 0.03 0 0  0 0 0 1 0"
                 />
               </filter>
               <mask id="shoe-shapes">
-                <image href="/masks/shoewall-v2-shoes-c.png" width="100" height="100" preserveAspectRatio="none" />
+                <image href="/masks/shoewall-v3-shoes-c.png" width="100" height="100" preserveAspectRatio="none" />
               </mask>
               <mask id="unlinked-shoes">
                 <rect width="100" height="100" fill="white" />
@@ -251,17 +265,50 @@ export default function ShoeMapPage() {
                   ))}
                 </g>
               </mask>
-              <image
-                href="/landing/shoewall-v2.jpg"
-                width="100"
-                height="100"
-                preserveAspectRatio="none"
-                filter="url(#grey-shoes)"
-                mask="url(#unlinked-shoes)"
-              />
+              {/* the cut-out, grown a few pixels, so the greyed shoes in "Pending" have no coloured edges */}
+              <filter id="grow" x="-5%" y="-5%" width="110%" height="110%">
+                <feMorphology operator="dilate" radius="0.2 0.5" />
+              </filter>
+              <mask id="shoe-shapes-wide">
+                <image
+                  href="/masks/shoewall-v3-shoes-c.png"
+                  width="100"
+                  height="100"
+                  preserveAspectRatio="none"
+                  filter="url(#grow)"
+                />
+              </mask>
+              <mask id="linked-shoes">
+                <g mask="url(#shoe-shapes-wide)">
+                  {/* a little past each hotspot too, for toes and heels that poke outside it */}
+                  {HOTSPOTS.map((item) => (
+                    <rect
+                      key={item.slug}
+                      x={item.x - 1.6}
+                      y={item.y - 2}
+                      width={item.w + 3.2}
+                      height={item.h + 4}
+                      fill="white"
+                    />
+                  ))}
+                </g>
+              </mask>
+              {(["received", "not-received"] as const).map((layer) => (
+                <image
+                  key={layer}
+                  href="/landing/shoewall-v3.jpg"
+                  width="100"
+                  height="100"
+                  preserveAspectRatio="none"
+                  filter="url(#grey-shoes)"
+                  mask={layer === "received" ? "url(#unlinked-shoes)" : "url(#linked-shoes)"}
+                  className="transition-opacity duration-500"
+                  style={{ opacity: mode === layer ? 1 : 0 }}
+                />
+              ))}
             </svg>
 
-            <Shelves dimUnlinked={greyOut} />
+            <Shelves mode={mode} />
 
             {/* 👟 Shoe Hotspots */}
             {HOTSPOTS.map((item) => {
