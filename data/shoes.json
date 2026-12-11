@@ -442,6 +442,15 @@
     ]
   },
   {
+    "slug": "spider-man",
+    "name": "Spider-Man",
+    "brand": "Bullairs",
+    "year": 2026,
+    "images": [
+      "/shoes/spiderman/gotem.jpg"
+    ]
+  },
+  {
     "slug": "yellow_sf",
     "name": "Yellow Strap Highs",
     "brand": "Bullairs",

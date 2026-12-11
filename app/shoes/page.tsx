@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useEffect, useRef, useState, type MouseEvent } from "react"
 import shoeMap from "@/data/shoe-map.json"
 import pendingMap from "@/data/shoe-pending.json"
+import hornsMap from "@/data/shoe-horns.json"
 import shoes from "@/data/shoes.json"
 
 type ShoeHotspot = {
@@ -41,18 +42,25 @@ const BOTTOM_ROW = [5.7, 13.6, 23.6, 32.4, 42.1, 50.9, 59.2, 66.9, 74.6, 82.2, 8
 
 // whether a clickable shoe stands under the spotlight at x on the shelf at y
 const CLICKABLE = [...map, ...pending]
-const isLit = (x: number, y: number) =>
-  CLICKABLE.some((s) => Math.abs(s.x + s.w / 2 - x) < 4 && s.y < y && s.y + s.h > y - 6)
+const standsUnder = (list: ShoeHotspot[], x: number, y: number) =>
+  list.some((s) => Math.abs(s.x + s.w / 2 - x) < 4 && s.y < y && s.y + s.h > y - 6)
+const isLit = (x: number, y: number) => standsUnder(CLICKABLE, x, y)
+
+// the "Horns" collection: some have a page, some are still to come
+const horns = hornsMap as ShoeHotspot[]
+const isHorn = (x: number, y: number) => standsUnder(horns, x, y)
 
 // what the wall shows in colour: the shoes you have (everything else greyed out), the whole wall,
 // or only the shoes you haven't received yet (the ones you have greyed out)
-type Mode = "received" | "all" | "not-received"
+type Mode = "received" | "all" | "not-received" | "horns"
 
 const MODES: { mode: Mode; label: string }[] = [
   { mode: "all", label: "All" },
   { mode: "received", label: "Received" },
   // the shoes still to come, with the rest greyed out
   { mode: "not-received", label: "Pending" },
+  // just the Horns collection
+  { mode: "horns", label: "Horns" },
 ]
 
 function Shelves({ mode }: { mode: Mode }) {
@@ -71,7 +79,11 @@ function Shelves({ mode }: { mode: Mode }) {
                 className="transition-opacity duration-500"
                 style={{
                   opacity:
-                    (mode === "received" && !isLit(x, y)) || (mode === "not-received" && isLit(x, y)) ? 0.15 : 1,
+                    (mode === "received" && !isLit(x, y)) ||
+                    (mode === "not-received" && isLit(x, y)) ||
+                    (mode === "horns" && !isHorn(x, y))
+                      ? 0.15
+                      : 1,
                 }}
               >
                 {/* a soft cone of warm light down the back wall and over the shoe */}
@@ -239,9 +251,9 @@ export default function ShoeMapPage() {
               className="object-contain"
             />
 
-            {/* grey layers over the photo. shoewall-v3-shoes-c.png is a white-on-black cut-out of the shoes, so
+            {/* grey layers over the photo. shoewall-v3-shoes-e.png is a white-on-black cut-out of the shoes, so
                 inside each hotspot only the shoe itself is picked out. "Received" greys everything except
-                the clickable shoes; "Pending" greys just the clickable shoes */}
+                the clickable shoes; "Pending" greys just the clickable shoes; "Horns" greys everything except the Horns shoes */}
             <svg
               className="wall-fade pointer-events-none absolute inset-0 h-full w-full"
               viewBox="0 0 100 100"
@@ -255,7 +267,7 @@ export default function ShoeMapPage() {
                 />
               </filter>
               <mask id="shoe-shapes">
-                <image href="/masks/shoewall-v3-shoes-c.png" width="100" height="100" preserveAspectRatio="none" />
+                <image href="/masks/shoewall-v3-shoes-e.png" width="100" height="100" preserveAspectRatio="none" />
               </mask>
               <mask id="unlinked-shoes">
                 <rect width="100" height="100" fill="white" />
@@ -271,7 +283,7 @@ export default function ShoeMapPage() {
               </filter>
               <mask id="shoe-shapes-wide">
                 <image
-                  href="/masks/shoewall-v3-shoes-c.png"
+                  href="/masks/shoewall-v3-shoes-e.png"
                   width="100"
                   height="100"
                   preserveAspectRatio="none"
@@ -293,7 +305,15 @@ export default function ShoeMapPage() {
                   ))}
                 </g>
               </mask>
-              {(["received", "not-received"] as const).map((layer) => (
+              <mask id="not-horns">
+                <rect width="100" height="100" fill="white" />
+                <g mask="url(#shoe-shapes)">
+                  {horns.map((item) => (
+                    <rect key={item.slug} x={item.x} y={item.y} width={item.w} height={item.h} fill="black" />
+                  ))}
+                </g>
+              </mask>
+              {(["received", "not-received", "horns"] as const).map((layer) => (
                 <image
                   key={layer}
                   href="/landing/shoewall-v3.jpg"
@@ -301,7 +321,13 @@ export default function ShoeMapPage() {
                   height="100"
                   preserveAspectRatio="none"
                   filter="url(#grey-shoes)"
-                  mask={layer === "received" ? "url(#unlinked-shoes)" : "url(#linked-shoes)"}
+                  mask={
+                    layer === "received"
+                      ? "url(#unlinked-shoes)"
+                      : layer === "not-received"
+                        ? "url(#linked-shoes)"
+                        : "url(#not-horns)"
+                  }
                   className="transition-opacity duration-500"
                   style={{ opacity: mode === layer ? 1 : 0 }}
                 />

@@ -33,6 +33,7 @@ import HeroFX, { HeroAtmosphere } from "@/components/HeroFX"
 import AstromechFX, { AstromechBackdrop } from "@/components/AstromechFX"
 import JurassicFX, { JurassicStorm } from "@/components/JurassicFX"
 import PoisonApplesFX, { PoisonBackdrop } from "@/components/PoisonApplesFX"
+import SpiderSwing from "@/components/SpiderSwing"
 
 import styles from "./page.module.css"
 
@@ -88,6 +89,7 @@ export default function ShoePage() {
   const isAstromech = slug === "astromech"
   const isJurassic = slug === "jurassic"
   const isPoison = slug === "poison_apples"
+  const isSpider = slug === "spider-man"
   const [storm, setStorm] = useState(false)
   const isNes = isCampKiller || isBurnedDreams || isHero // the 8-bit game pages
   const [heroPowered, setHeroPowered] = useState(false)
@@ -454,7 +456,9 @@ export default function ShoePage() {
           MAIN CONTENT
       ========================= */}
 
-      {isBulldokai ? (
+      {isSpider ? (
+        <SpiderSwing poster={shoe.images[0]} sprite="/shoes/spiderman/pair.png" />
+      ) : isBulldokai ? (
         <div className="absolute inset-0 z-10 overflow-hidden">
           <Image
             src={shoe.images[0]}
@@ -623,7 +627,7 @@ export default function ShoePage() {
         className={`absolute top-10 left-10 z-40 ${
           isBulldokai
             ? "text-white"
-            : isLabullbu || isBatman || isNes || isJurassic || isPoison || (isHoverboard && riding)
+            : isLabullbu || isBatman || isNes || isJurassic || isPoison || isSpider || (isHoverboard && riding)
             ? "text-white drop-shadow-md"
             : "text-black"
         }`}
